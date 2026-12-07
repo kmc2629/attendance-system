@@ -1,0 +1,152 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>出席管理システム</title>
+
+    <!-- バーコード読み取りライブラリ -->
+    <script src="https://unpkg.com/@zxing/browser@0.2.1"></script>
+
+    <style>
+        body {
+            font-family: sans-serif;
+            text-align: center;
+            background: #f0f4f8;
+            padding: 20px;
+        }
+
+        video {
+            width: 100%;
+            max-width: 500px;
+            background: black;
+            border-radius: 12px;
+        }
+
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 8px;
+            font-size: 18px;
+            margin: 15px;
+            cursor: pointer;
+        }
+
+        #result {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            font-size: 20px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>出席管理システム</h1>
+    <p>バーコードをかざしてください</p>
+
+    <video id="video" autoplay muted playsinline></video>
+
+    <br>
+
+    <button id="start" onclick="startScan()">
+        読み取り開始
+    </button>
+
+    <div id="result">
+        読み取り待機中
+    </div>
+
+    <script>
+
+        async function startScan() {
+
+            const resultBox =
+                document.getElementById("result");
+
+            const video =
+                document.getElementById("video");
+
+            const button =
+                document.getElementById("start");
+
+            button.disabled = true;
+            resultBox.textContent = "読み取り中...";
+
+            try {
+
+                const reader =
+                    new ZXingBrowser.BrowserMultiFormatReader();
+
+                const result =
+                    await reader.decodeOnceFromVideoDevice(
+                        undefined, video
+                    );
+
+                const studentID = result.getText();
+
+                // バーコードの形式を確認
+                if (
+                    result.getBarcodeFormat()
+                    !== ZXingBrowser.BarcodeFormat.CODE_128
+                    || !/^S[0-9]{8}$/.test(studentID)
+                ) {
+                    resultBox.textContent =
+                        "対象外のバーコードです";
+                    return;
+                }
+
+                // 現在時刻を取得
+                const now = new Date();
+
+                const hour = now.getHours();
+                const minute = now.getMinutes();
+
+                const totalMinutes =
+                    hour * 60 + minute;
+
+                // 出席・遅刻の判定
+                let status;
+
+                if (totalMinutes < 8 * 60 + 30) {
+                    status = "出席";
+                } else {
+                    status = "遅刻";
+                }
+
+                // 結果を画面に表示
+                resultBox.textContent =
+                    studentID + " ／ " +
+                    now.toLocaleTimeString("ja-JP") +
+                    " ／ " + status;
+
+            } catch (error) {
+
+                resultBox.textContent =
+                    "読み取りエラー：" + error.message;
+
+            } finally {
+
+                if (video.srcObject) {
+                    video.srcObject.getTracks()
+                        .forEach(track => track.stop());
+
+                    video.srcObject = null;
+                }
+
+                button.disabled = false;
+            }
+        }
+
+    </script>
+
+</body>
+
+</html>
