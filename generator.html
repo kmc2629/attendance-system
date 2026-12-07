@@ -1,0 +1,58 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>バーコード生成</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+</head>
+
+<body>
+
+    <h1>生徒用バーコード生成</h1>
+
+    <p>学籍IDを入力してください</p>
+
+    <input type="text" id="studentID"
+           value="S20260001">
+
+    <button onclick="generate()">
+        バーコード生成
+    </button>
+
+    <br><br>
+
+    <svg id="barcode"></svg>
+
+    <script>
+
+        function generate() {
+
+            const id =
+                document.getElementById("studentID").value;
+
+            if (!/^S[0-9]{8}$/.test(id)) {
+                alert("IDの形式が正しくありません");
+                return;
+            }
+
+            JsBarcode("#barcode", id, {
+                format: "CODE128",
+                width: 3,
+                height: 100,
+                displayValue: true
+            });
+        }
+
+        generate();
+
+    </script>
+
+</body>
+
+</html>
