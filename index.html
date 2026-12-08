@@ -121,11 +121,29 @@
                     status = "遅刻";
                 }
 
-                // 結果を画面に表示
-                resultBox.textContent =
-                    studentID + " ／ " +
-                    now.toLocaleTimeString("ja-JP") +
-                    " ／ " + status;
+                
+                // GASのウェブアプリURL
+                const GAS_URL = "https://script.google.com/a/macros/kamiyama.ac.jp/s/AKfycbwQoB9DyAgW1NtYXOsSSpMRe5xdNcTfnMh0T_WiTKnRjn-mrWESgE9K4rsroshaaxtQ/exec";
+
+                // データを送信する
+                resultBox.textContent = "出席情報を送信中...";
+
+                const form = document.createElement("form");
+
+                form.method = "POST";
+                form.action = GAS_URL;
+
+                const input = document.createElement("input");
+
+                input.type = "hidden";
+                input.name = "studentID";
+                input.value = studentID;
+
+                form.appendChild(input);
+                document.body.appendChild(form);
+
+                form.submit();
+
 
             } catch (error) {
 
