@@ -1,30 +1,47 @@
-
 <!DOCTYPE html>
 <html lang="ja">
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>出席管理システム</title>
 
-    <!-- バーコード読み取りライブラリ -->
     <script src="https://unpkg.com/@zxing/browser@0.2.1"></script>
 
     <style>
         body {
             font-family: sans-serif;
             text-align: center;
-            background: #f0f4f8;
+            background: #f3f6fb;
             padding: 20px;
+            margin: 0;
+        }
+
+        .container {
+            max-width: 700px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 24px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+        }
+
+        h1 {
+            margin-top: 0;
+            font-size: 32px;
+        }
+
+        p {
+            font-size: 18px;
+            color: #444;
         }
 
         video {
             width: 100%;
             max-width: 500px;
             background: black;
-            border-radius: 12px;
+            border-radius: 16px;
+            margin-top: 12px;
         }
 
         button {
@@ -32,139 +49,171 @@
             color: white;
             border: none;
             padding: 15px 30px;
-            border-radius: 8px;
+            border-radius: 12px;
             font-size: 18px;
-            margin: 15px;
+            margin: 20px 0;
             cursor: pointer;
         }
 
-        #result {
-            background: white;
-            padding: 20px;
-            border-radius: 12px;
+        button:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        #studentInfo {
+            margin-top: 12px;
+            font-size: 22px;
+            font-weight: bold;
+            color: #222;
+        }
+
+        #timeInfo {
+            margin-top: 8px;
             font-size: 20px;
+            color: #555;
+        }
+
+        #statusBadge {
+            display: none;
+            margin: 24px auto 16px;
+            padding: 24px 40px;
+            border-radius: 24px;
+            color: white;
+            font-size: 48px;
+            font-weight: bold;
+            width: fit-content;
+            min-width: 220px;
+        }
+
+        .present {
+            background: #16a34a;
+        }
+
+        .late {
+            background: #dc2626;
+        }
+
+        #message {
+            margin-top: 14px;
+            font-size: 18px;
+            color: #333;
+        }
+
+        iframe {
+            display: none;
         }
     </style>
 </head>
 
 <body>
+    <div class="container">
+        <h1>出席管理システム</h1>
+        <p>バーコードをカメラにかざしてください</p>
 
-    <h1>出席管理システム</h1>
-    <p>バーコードをかざしてください</p>
+        <video id="video" autoplay muted playsinline></video>
 
-    <video id="video" autoplay muted playsinline></video>
+        <br>
 
-    <br>
+        <button id="start" onclick="startScan()">読み取り開始</button>
 
-    <button id="start" onclick="startScan()">
-        読み取り開始
-    </button>
+        <div id="studentInfo">読み取り待機中</div>
+        <div id="timeInfo"></div>
 
-    <div id="result">
-        読み取り待機中
+        <div id="statusBadge"></div>
+
+        <div id="message"></div>
     </div>
 
+    <iframe name="hiddenFrame"></iframe>
+
     <script>
+        const GAS_URL = "https://script.google.com/a/macros/kamiyama.ac.jp/s/AKfycbwQoB9DyAgW1NtYXOsSSpMRe5xdNcTfnMh0T_WiTKnRjn-mrWESgE9K4rsroshaaxtQ/exec";
 
         async function startScan() {
-
-            const resultBox =
-                document.getElementById("result");
-
-            const video =
-                document.getElementById("video");
-
-            const button =
-                document.getElementById("start");
+            const studentInfo = document.getElementById("studentInfo");
+            const timeInfo = document.getElementById("timeInfo");
+            const statusBadge = document.getElementById("statusBadge");
+            const message = document.getElementById("message");
+            const video = document.getElementById("video");
+            const button = document.getElementById("start");
 
             button.disabled = true;
-            resultBox.textContent = "読み取り中...";
+            studentInfo.textContent = "読み取り中...";
+            timeInfo.textContent = "";
+            message.textContent = "";
+            statusBadge.style.display = "none";
+            statusBadge.className = "";
 
             try {
+                const reader = new ZXingBrowser.BrowserMultiFormatReader();
 
-                const reader =
-                    new ZXingBrowser.BrowserMultiFormatReader();
-
-                const result =
-                    await reader.decodeOnceFromVideoDevice(
-                        undefined, video
-                    );
+                const result = await reader.decodeOnceFromVideoDevice(undefined, video);
 
                 const studentID = result.getText();
 
-                // バーコードの形式を確認
                 if (
-                    result.getBarcodeFormat()
-                    !== ZXingBrowser.BarcodeFormat.CODE_128
-                    || !/^S[0-9]{8}$/.test(studentID)
+                    result.getBarcodeFormat() !== ZXingBrowser.BarcodeFormat.CODE_128 ||
+                    !/^S[0-9]{8}$/.test(studentID)
                 ) {
-                    resultBox.textContent =
-                        "対象外のバーコードです";
+                    studentInfo.textContent = "対象外のバーコードです";
+                    message.textContent = "生徒用のCODE128バーコードを読み取ってください";
                     return;
                 }
 
-                // 現在時刻を取得
                 const now = new Date();
+                const totalMinutes = now.getHours() * 60 + now.getMinutes();
 
-                const hour = now.getHours();
-                const minute = now.getMinutes();
-
-                const totalMinutes =
-                    hour * 60 + minute;
-
-                // 出席・遅刻の判定
                 let status;
-
                 if (totalMinutes < 8 * 60 + 30) {
                     status = "出席";
                 } else {
                     status = "遅刻";
                 }
 
-                
-                // GASのウェブアプリURL
-                const GAS_URL = "https://script.google.com/a/macros/kamiyama.ac.jp/s/AKfycbwQoB9DyAgW1NtYXOsSSpMRe5xdNcTfnMh0T_WiTKnRjn-mrWESgE9K4rsroshaaxtQ/exec";
+                studentInfo.textContent = "読み取りID： " + studentID;
+                timeInfo.textContent = "読み取り時刻： " + now.toLocaleTimeString("ja-JP");
 
-                // データを送信する
-                resultBox.textContent = "出席情報を送信中...";
+                statusBadge.style.display = "block";
+                statusBadge.textContent = status;
 
+                if (status === "出席") {
+                    statusBadge.className = "present";
+                } else {
+                    statusBadge.className = "late";
+                }
+
+                message.textContent = "スプレッドシートに送信中...";
+
+                // 画面遷移せずにGASへ送信する
                 const form = document.createElement("form");
-
                 form.method = "POST";
                 form.action = GAS_URL;
+                form.target = "hiddenFrame";
 
                 const input = document.createElement("input");
-
                 input.type = "hidden";
                 input.name = "studentID";
                 input.value = studentID;
 
                 form.appendChild(input);
                 document.body.appendChild(form);
-
                 form.submit();
 
+                message.textContent = "送信しました。スプレッドシートを確認してください。";
 
             } catch (error) {
-
-                resultBox.textContent =
-                    "読み取りエラー：" + error.message;
-
+                studentInfo.textContent = "読み取りエラー";
+                message.textContent = error.message;
             } finally {
-
                 if (video.srcObject) {
-                    video.srcObject.getTracks()
-                        .forEach(track => track.stop());
-
+                    video.srcObject.getTracks().forEach(track => track.stop());
                     video.srcObject = null;
                 }
 
                 button.disabled = false;
             }
         }
-
     </script>
-
 </body>
 
 </html>
